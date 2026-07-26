@@ -1,0 +1,95 @@
+import { useCallback, useRef, useState } from 'react';
+import { Scene } from './render/scene';
+import { Controls } from './ui/Controls';
+import { Readouts } from './ui/Readouts';
+import { LiveGraphs } from './ui/LiveGraphs';
+import { DEFAULT_INPUTS, REST_STATE, type Inputs, type State } from './sim/model';
+import './styles.css';
+
+const MAX_SAMPLES = 160;
+
+const LEGEND = [
+  { hue: 'var(--arterial)', label: 'arterial blood' },
+  { hue: 'var(--venous)', label: 'venous blood' },
+  { hue: 'var(--filtrate)', label: 'filtrate' },
+  { hue: 'var(--urine)', label: 'urine' },
+];
+
+export default function App() {
+  const [inputs, setInputs] = useState<Inputs>(DEFAULT_INPUTS);
+  const [controlsOpen, setControlsOpen] = useState(false);
+
+  // The sim writes here every frame; the readouts sample it at their own cadence.
+  const stateRef = useRef<State>(REST_STATE);
+  const gfrSamplesRef = useRef<number[]>([]);
+  const creatinineSamplesRef = useRef<number[]>([]);
+
+  const onState = useCallback((s: State) => { stateRef.current = s; }, []);
+  const onBeat = useCallback((s: State) => {
+    push(gfrSamplesRef.current, s.gfr);
+    push(creatinineSamplesRef.current, s.creatinine);
+  }, []);
+  const patch = useCallback((p: Partial<Inputs>) => setInputs((prev) => ({ ...prev, ...p })), []);
+
+  return (
+    <div className={controlsOpen ? 'app controls-open' : 'app'}>
+      <button
+        className="controls-tab"
+        type="button"
+        aria-controls="simulation-controls"
+        aria-expanded={controlsOpen}
+        onClick={() => setControlsOpen(true)}
+      >
+        <span aria-hidden="true" />
+        Controls
+      </button>
+      <button
+        className="rail-scrim"
+        type="button"
+        aria-label="Close controls"
+        onClick={() => setControlsOpen(false)}
+      />
+
+      <aside className="rail" id="simulation-controls">
+        <button
+          className="rail-close"
+          type="button"
+          aria-label="Close controls"
+          onClick={() => setControlsOpen(false)}
+        >
+          ×
+        </button>
+        <Controls inputs={inputs} onChange={patch} />
+      </aside>
+
+      <aside className="graphs-col">
+        <LiveGraphs
+          stateRef={stateRef}
+          gfrSamplesRef={gfrSamplesRef}
+          creatinineSamplesRef={creatinineSamplesRef}
+        />
+      </aside>
+
+      <main className="stage">
+        <div className="legend" aria-label="Colour legend">
+          {LEGEND.map((l) => (
+            <span className="legend-item" key={l.label}>
+              <span className="legend-dot" style={{ background: l.hue }} />
+              {l.label}
+            </span>
+          ))}
+        </div>
+        <Scene inputs={inputs} onState={onState} onBeat={onBeat} />
+      </main>
+
+      <footer className="panel">
+        <Readouts stateRef={stateRef} />
+      </footer>
+    </div>
+  );
+}
+
+function push(arr: number[], v: number) {
+  arr.push(v);
+  if (arr.length > MAX_SAMPLES) arr.shift();
+}
