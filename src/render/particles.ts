@@ -65,7 +65,7 @@ export class ParticleField {
 
   private makeGrain(segId: string, dist: number): Grain {
     const seg = SEGMENTS[segId];
-    const radius = seg.kind === 'filtrate' || seg.kind === 'urine' ? 0.17 : 0.27;
+    const radius = grainRadius(seg.kind);
     const p = new Particle({
       texture: this.tex,
       anchorX: 0.5,
@@ -120,8 +120,7 @@ export class ParticleField {
     if (grain.kind !== kind) {
       grain.kind = kind;
       grain.p.tint = KIND_TINT[kind];
-      const radius = kind === 'filtrate' || kind === 'urine' ? 0.17 : 0.27;
-      grain.p.scaleX = grain.p.scaleY = radius;
+      grain.p.scaleX = grain.p.scaleY = grainRadius(kind);
     }
   }
 
@@ -130,13 +129,24 @@ export class ParticleField {
     grain.dist = Math.random() * 12;
     grain.kind = SEGMENTS[SPAWN_SEGMENT].kind;
     grain.p.tint = KIND_TINT[grain.kind];
-    grain.p.scaleX = grain.p.scaleY = 0.27;
+    grain.p.scaleX = grain.p.scaleY = grainRadius(grain.kind);
   }
 
   destroy() {
     this.pc.destroy();
     this.tex.destroy();
   }
+}
+
+/**
+ * Filtrate grains are small — they are plasma inside a microscopic tubule. Urine
+ * grains are the largest in the scene on purpose: only ~1% of filtrate survives
+ * reabsorption, so the ureter is sparsely populated, and small dots there would
+ * read as an empty pipe rather than as the trickle it actually is.
+ */
+function grainRadius(kind: FlowKind): number {
+  if (kind === 'urine') return 0.42;
+  return kind === 'filtrate' ? 0.17 : 0.27;
 }
 
 const clamp = (x: number, lo: number, hi: number) => (x < lo ? lo : x > hi ? hi : x);

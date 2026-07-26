@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { Application, Assets, Container, Graphics, Sprite, Text, TextStyle } from 'pixi.js';
 import {
-  SCENE, SEGMENT_LIST, OUTLINES, GLOMERULUS, BLADDER_CENTER, HEART_CENTER,
+  SCENE, SEGMENTS, SEGMENT_LIST, OUTLINES, GLOMERULUS, BLADDER_CENTER, HEART_CENTER,
 } from './anatomy';
 import { ParticleField } from './particles';
+import { UrinePath } from './urine';
 import { PALETTE, LUMEN } from './palette';
 import { step, REST_STATE, type Inputs, type State } from '../sim/model';
 
@@ -96,8 +97,15 @@ export function Scene({
         })
         .catch(() => { /* schematic bean remains */ });
 
+      // The excretory path is drawn as its own layer, straddling the particles:
+      // the duct under them (grains ride inside the lumen), the flow cues and the
+      // bladder over them.
+      const urine = new UrinePath();
+      world.addChild(urine.under);
+
       const field = new ParticleField(app.renderer, PARTICLE_COUNT);
       world.addChild(field.container);
+      world.addChild(urine.over);
 
       // Heart layer sits above the vessels/particles so the artwork stays crisp and
       // the great vessels appear to emerge from behind it. Its pivot is the heart
@@ -154,6 +162,7 @@ export function Scene({
         const dt = Math.min(t.deltaMS / 1000, 0.05);
         state = step(state, dt, inputsRef.current);
         field.update(dt, state);
+        urine.update(dt, state);
 
         // heartbeat: one cycle per beat, a quick systolic spike that decays
         beatPhase += dt * (state.heartRate / 60);
@@ -170,7 +179,10 @@ export function Scene({
         onStateRef.current?.(state);
       });
 
-      cleanup = () => { ro.disconnect(); field.destroy(); app.destroy(true, { children: true }); };
+      cleanup = () => {
+        ro.disconnect(); field.destroy(); urine.destroy();
+        app.destroy(true, { children: true });
+      };
     })();
 
     return () => { disposed = true; cleanup?.(); };
@@ -269,6 +281,15 @@ const calloutStyle = (color: number) => new TextStyle({
   fontFamily: 'IBM Plex Mono, ui-monospace, monospace',
   fontSize: 16, fontWeight: '800', fill: color, letterSpacing: 0.1, align: 'center',
 });
+// The urine callout is the punchline of the whole diagram, so it gets its own
+// weight — everything else on the plate is a step on the way to this number.
+const urineStyle = new TextStyle({
+  fontFamily: 'IBM Plex Mono, ui-monospace, monospace',
+  fontSize: 21, fontWeight: '900', fill: PALETTE.urineConc, letterSpacing: 0.4,
+});
+
+/** Midpoint of the ureter — where the urine callout's leader lands. */
+const URETER_MID = SEGMENTS.ureter.path.at(SEGMENTS.ureter.path.length / 2);
 
 // Every label sits on an opaque plate: the artwork underneath it is busy (body
 // lines, kidney photo, vessels), and a halo stroke alone left the type muddy.
@@ -363,12 +384,12 @@ function buildLabels() {
   filtered.anchor.set(0, 0.5); filtered.position.set(756, 350);
   const reabsorbed = new Text({ text: '', style: calloutStyle(PALETTE.venous) });
   reabsorbed.anchor.set(1, 0.5); reabsorbed.position.set(598, 584);
-  const urine = new Text({ text: '', style: calloutStyle(PALETTE.urineConc) });
-  urine.anchor.set(0.5, 0); urine.position.set(520, 758);
+  const urine = new Text({ text: '', style: urineStyle });
+  urine.anchor.set(0, 0.5); urine.position.set(802, 654);
   container.addChild(filtered, reabsorbed, urine);
 
   const tinted: [Text, number][] = [
-    [filtered, PALETTE.filtrate], [reabsorbed, PALETTE.venous], [urine, PALETTE.urineConc],
+    [filtered, PALETTE.filtrate], [reabsorbed, PALETTE.venous],
   ];
 
   const update = (s: State) => {
@@ -376,12 +397,23 @@ function buildLabels() {
     const reabs = s.gfr > 0 ? Math.round((1 - s.urineFlow / s.gfr) * 100) : 0;
     filtered.text = `≈ ${ff}% of plasma filtered`;
     reabsorbed.text = `≈ ${reabs}% reabsorbed → blood`;
-    urine.text = `${s.urineFlow.toFixed(1)} mL/min urine`;
+    urine.text = `URINE ${s.urineFlow.toFixed(1)} mL/min`;
     // the text width changes with the numbers, so the plates are redrawn each frame
     calloutPlates.clear();
     const filteredRect = plateFor(filtered);
     drawCalloutLeader(calloutPlates, plateExit(filteredRect, GLOMERULUS, 1), GLOMERULUS, PALETTE.filtrate);
     for (const [t, color] of tinted) drawPlate(calloutPlates, plateFor(t), color, 0.5);
+
+    // urine gets a heavier plate and a leader onto the ureter itself, so the
+    // number is tied to the pipe it comes out of rather than floating nearby
+    const urineRect = plateFor(urine);
+    drawCalloutLeader(
+      calloutPlates, plateExit(urineRect, URETER_MID, 1), URETER_MID, PALETTE.urineConc,
+    );
+    drawPlate(calloutPlates, urineRect, PALETTE.urineConc, 1);
+    calloutPlates
+      .roundRect(urineRect.x, urineRect.y, urineRect.w, urineRect.h, PLATE.radius)
+      .stroke({ color: PALETTE.urineConc, width: 2.6, alpha: 0.9 });
   };
   update(REST_STATE);
 
