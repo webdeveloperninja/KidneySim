@@ -220,6 +220,59 @@ body {
 .legend-item { display: inline-flex; align-items: center; gap: 6px; }
 .legend-dot { width: 9px; height: 9px; border-radius: 50%; }
 
+/* ── collection panel (drives the beaker in the scene) ──────────────────── */
+/* Lives in the rail, not over the stage: the beaker stands in the scene's left
+   column, and any stage overlay anchored left lands on top of it once the world
+   is fitted to a narrow viewport. */
+.collect {
+  background: #fff;
+  border: 1px solid var(--line); border-radius: 10px;
+  border-top: 2px solid var(--urine);
+  padding: 11px 13px 10px;
+  margin-bottom: 2px;
+}
+.collect-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.collect-title {
+  font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--ink-2);
+}
+.collect-vol {
+  font-family: var(--font-mono); font-weight: 700; font-size: 15px;
+  font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap;
+}
+.collect-vol i { font-style: normal; font-size: 9.5px; font-weight: 500; color: var(--ink-2); }
+.collect-bar {
+  height: 6px; margin: 8px 0 10px;
+  background: var(--line); border-radius: 999px; overflow: hidden;
+}
+.collect-bar span {
+  display: block; height: 100%; border-radius: 999px;
+  background: var(--urine); transition: width 0.14s linear;
+}
+.collect-actions { display: flex; gap: 6px; }
+.btn {
+  flex: 1; min-width: 0;
+  font-family: var(--font-mono); font-size: 10.5px; font-weight: 600;
+  letter-spacing: 0.03em;
+  padding: 7px 6px; border-radius: 7px;
+  border: 1px solid #ddd5c6; background: #fff; color: var(--ink);
+  cursor: pointer;
+}
+.btn:hover:not(:disabled) { border-color: var(--ink-2); }
+.btn:disabled { opacity: 0.4; cursor: default; }
+.btn:focus-visible { outline: 3px solid var(--arterial); outline-offset: 2px; }
+.btn-primary {
+  flex: 2;
+  background: var(--urine); border-color: var(--urine); color: #fff;
+}
+.btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
+.btn-primary[aria-pressed='true'] {
+  background: #fff; color: var(--urine);
+}
+.collect-note {
+  margin: 8px 0 0; font-family: var(--font-mono);
+  font-size: 9.5px; line-height: 1.35; color: var(--ink-2);
+}
+
 /* ── readouts (instrument panel) ────────────────────────────────────────── */
 .readouts { min-width: 0; }
 .stat-grid {

@@ -3,6 +3,8 @@ import { Scene } from './render/scene';
 import { Controls } from './ui/Controls';
 import { Readouts } from './ui/Readouts';
 import { LiveGraphs } from './ui/LiveGraphs';
+import { Collection } from './ui/Collection';
+import { Collector } from './render/reservoir';
 import { DEFAULT_INPUTS, REST_STATE, type Inputs, type State } from './sim/model';
 import './styles.css';
 
@@ -23,6 +25,8 @@ export default function App() {
   const stateRef = useRef<State>(REST_STATE);
   const gfrSamplesRef = useRef<number[]>([]);
   const creatinineSamplesRef = useRef<number[]>([]);
+  // The beaker is owned here, stepped by the render loop, driven by <Collection/>.
+  const collectorRef = useRef<Collector>(new Collector());
 
   const onState = useCallback((s: State) => { stateRef.current = s; }, []);
   const onBeat = useCallback((s: State) => {
@@ -59,7 +63,9 @@ export default function App() {
         >
           ×
         </button>
-        <Controls inputs={inputs} onChange={patch} />
+        <Controls inputs={inputs} onChange={patch}>
+          <Collection collector={collectorRef.current} />
+        </Controls>
       </aside>
 
       <aside className="graphs-col">
@@ -79,7 +85,7 @@ export default function App() {
             </span>
           ))}
         </div>
-        <Scene inputs={inputs} onState={onState} onBeat={onBeat} />
+        <Scene inputs={inputs} collector={collectorRef.current} onState={onState} onBeat={onBeat} />
       </main>
 
       <footer className="panel">

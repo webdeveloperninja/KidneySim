@@ -5,6 +5,8 @@ import {
 } from './anatomy';
 import { ParticleField } from './particles';
 import { UrinePath } from './urine';
+import { Beaker } from './beaker';
+import type { Collector } from './reservoir';
 import { PALETTE, LUMEN } from './palette';
 import { step, REST_STATE, type Inputs, type State } from '../sim/model';
 
@@ -23,14 +25,17 @@ const KIDNEY_ART = { url: '/kidney.png', cx: 664, cy: 470, width: 210 };
 const BODY_ART = { url: '/body.png', cx: 517, cy: 452, width: 900 };
 
 export function Scene({
-  inputs, onState, onBeat,
+  inputs, collector, onState, onBeat,
 }: {
   inputs: Inputs;
+  /** The specimen beaker, owned by App so the controls can drive it. */
+  collector: Collector;
   onState?: (s: State) => void;
   onBeat?: (s: State) => void;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const inputsRef = useRef(inputs); inputsRef.current = inputs;
+  const collectorRef = useRef(collector); collectorRef.current = collector;
   const onStateRef = useRef(onState); onStateRef.current = onState;
   const onBeatRef = useRef(onBeat); onBeatRef.current = onBeat;
 
@@ -131,6 +136,9 @@ export function Scene({
         })
         .catch(() => { /* keep the vector heart */ });
 
+      const beaker = new Beaker();
+      world.addChild(beaker.container);
+
       const labels = buildLabels();
       world.addChild(labels.container);
 
@@ -164,6 +172,10 @@ export function Scene({
         field.update(dt, state);
         urine.update(dt, state);
 
+        const collector = collectorRef.current;
+        collector.step(dt, state.urineFlow);
+        beaker.update(dt, collector, state.urineConcentration, state.urineFlow);
+
         // heartbeat: one cycle per beat, a quick systolic spike that decays
         beatPhase += dt * (state.heartRate / 60);
         if (Math.floor(beatPhase) > lastBeat) {
@@ -180,7 +192,7 @@ export function Scene({
       });
 
       cleanup = () => {
-        ro.disconnect(); field.destroy(); urine.destroy();
+        ro.disconnect(); field.destroy(); urine.destroy(); beaker.destroy();
         app.destroy(true, { children: true });
       };
     })();

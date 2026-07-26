@@ -52,9 +52,12 @@ const FIELDS: Field[] = [
 
 export function Controls({
   inputs, onChange,
+  children,
 }: {
   inputs: Inputs;
   onChange: (patch: Partial<Inputs>) => void;
+  /** Slotted under the title, above the sliders — the rail's action block. */
+  children?: React.ReactNode;
 }) {
   return (
     <section className="controls" aria-label="Controls">
@@ -63,6 +66,8 @@ export function Controls({
         <h1 className="rail-title">Cardiorenal Simulator</h1>
         <p className="rail-sub">Drag a value. Watch blood split at the filter and understand why.</p>
       </header>
+
+      {children}
 
       {FIELDS.map((f) => {
         const v = inputs[f.key] as number;
