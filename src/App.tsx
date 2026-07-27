@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Scene } from './render/scene';
 import { Controls } from './ui/Controls';
 import { Readouts } from './ui/Readouts';
@@ -20,11 +20,13 @@ const LEGEND = [
 export default function App() {
   const [inputs, setInputs] = useState<Inputs>(DEFAULT_INPUTS);
   const [controlsOpen, setControlsOpen] = useState(false);
+  const [nephronOpen, setNephronOpen] = useState(false);
 
   // The sim writes here every frame; the readouts sample it at their own cadence.
   const stateRef = useRef<State>(REST_STATE);
   const gfrSamplesRef = useRef<number[]>([]);
   const creatinineSamplesRef = useRef<number[]>([]);
+  const ffSamplesRef = useRef<number[]>([]);
   // The beaker is owned here, stepped by the render loop, driven by <Collection/>.
   const collectorRef = useRef<Collector>(new Collector());
 
@@ -32,8 +34,17 @@ export default function App() {
   const onBeat = useCallback((s: State) => {
     push(gfrSamplesRef.current, s.gfr);
     push(creatinineSamplesRef.current, s.creatinine);
+    push(ffSamplesRef.current, s.filtrationFraction * 100); // plotted as a percentage
   }, []);
   const patch = useCallback((p: Partial<Inputs>) => setInputs((prev) => ({ ...prev, ...p })), []);
+
+  // Escape closes the magnifier — it reads as a modal, so it should behave like one.
+  useEffect(() => {
+    if (!nephronOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setNephronOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [nephronOpen]);
 
   return (
     <div className={controlsOpen ? 'app controls-open' : 'app'}>
@@ -73,6 +84,7 @@ export default function App() {
           stateRef={stateRef}
           gfrSamplesRef={gfrSamplesRef}
           creatinineSamplesRef={creatinineSamplesRef}
+          ffSamplesRef={ffSamplesRef}
         />
       </aside>
 
@@ -85,7 +97,22 @@ export default function App() {
             </span>
           ))}
         </div>
-        <Scene inputs={inputs} collector={collectorRef.current} onState={onState} onBeat={onBeat} />
+        <button
+          className={nephronOpen ? 'zoom-tab is-open' : 'zoom-tab'}
+          type="button"
+          aria-pressed={nephronOpen}
+          onClick={() => setNephronOpen((v) => !v)}
+        >
+          {nephronOpen ? 'Close nephron view' : 'Zoom into a nephron'}
+        </button>
+        <Scene
+          inputs={inputs}
+          collector={collectorRef.current}
+          nephronOpen={nephronOpen}
+          onNephronOpenChange={setNephronOpen}
+          onState={onState}
+          onBeat={onBeat}
+        />
       </main>
 
       <footer className="panel">

@@ -1,11 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { Application, Assets, Container, Graphics, Sprite, Text, TextStyle } from 'pixi.js';
 import {
-  SCENE, SEGMENTS, SEGMENT_LIST, OUTLINES, GLOMERULUS, BLADDER_CENTER, HEART_CENTER,
+  SCENE, SEGMENTS, SEGMENT_LIST, OUTLINES, GLOMERULUS, BLADDER_CENTER, HEART_CENTER, BODY_GRAPH,
 } from './anatomy';
 import { ParticleField } from './particles';
 import { UrinePath } from './urine';
 import { Beaker } from './beaker';
+import { NephronLens } from './lens';
 import type { Collector } from './reservoir';
 import { PALETTE, LUMEN } from './palette';
 import { step, REST_STATE, type Inputs, type State } from '../sim/model';
@@ -25,17 +26,23 @@ const KIDNEY_ART = { url: '/kidney.png', cx: 664, cy: 470, width: 210 };
 const BODY_ART = { url: '/body.png', cx: 517, cy: 452, width: 900 };
 
 export function Scene({
-  inputs, collector, onState, onBeat,
+  inputs, collector, nephronOpen = false, onNephronOpenChange, onState, onBeat,
 }: {
   inputs: Inputs;
   /** The specimen beaker, owned by App so the controls can drive it. */
   collector: Collector;
+  /** Whether the nephron magnifier is showing. Owned by App. */
+  nephronOpen?: boolean;
+  /** Fired when the scene itself opens or closes the lens (kidney tap, scrim, ×). */
+  onNephronOpenChange?: (open: boolean) => void;
   onState?: (s: State) => void;
   onBeat?: (s: State) => void;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const inputsRef = useRef(inputs); inputsRef.current = inputs;
   const collectorRef = useRef(collector); collectorRef.current = collector;
+  const nephronOpenRef = useRef(nephronOpen); nephronOpenRef.current = nephronOpen;
+  const onNephronRef = useRef(onNephronOpenChange); onNephronRef.current = onNephronOpenChange;
   const onStateRef = useRef(onState); onStateRef.current = onState;
   const onBeatRef = useRef(onBeat); onBeatRef.current = onBeat;
 
@@ -108,7 +115,7 @@ export function Scene({
       const urine = new UrinePath();
       world.addChild(urine.under);
 
-      const field = new ParticleField(app.renderer, PARTICLE_COUNT);
+      const field = new ParticleField(app.renderer, PARTICLE_COUNT, BODY_GRAPH);
       world.addChild(field.container);
       world.addChild(urine.over);
 
@@ -142,6 +149,22 @@ export function Scene({
       const labels = buildLabels();
       world.addChild(labels.container);
 
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      // Tapping the kidney opens the nephron magnifier. The canvas is aria-hidden,
+      // so this is a convenience on top of the real control — the button in App.
+      const kidneyHit = new Graphics()
+        .circle(KIDNEY_ART.cx, KIDNEY_ART.cy, 96)
+        .fill({ color: 0xffffff, alpha: 0.001 });
+      kidneyHit.eventMode = 'static';
+      kidneyHit.cursor = 'zoom-in';
+      kidneyHit.on('pointertap', () => onNephronRef.current?.(true));
+      world.addChild(kidneyHit);
+
+      const lens = new NephronLens(app.renderer, reduceMotion);
+      lens.onRequestClose = () => onNephronRef.current?.(false);
+      world.addChild(lens.container);
+
       const PAD = 0.98; // fill most of the stage; labels still clear the edges
       const fit = () => {
         const s = Math.min(
@@ -161,7 +184,6 @@ export function Scene({
       onResize();
       const ro = new ResizeObserver(onResize); ro.observe(host);
 
-      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       let state = REST_STATE;
       let beatPhase = 0;
       let lastBeat = 0;
@@ -188,11 +210,15 @@ export function Scene({
         arterialGlow.alpha = 0.15 + pulse * 0.55;
 
         labels.update(state);
+
+        lens.setOpen(nephronOpenRef.current);
+        lens.update(dt, state);
+
         onStateRef.current?.(state);
       });
 
       cleanup = () => {
-        ro.disconnect(); field.destroy(); urine.destroy(); beaker.destroy();
+        ro.disconnect(); field.destroy(); urine.destroy(); beaker.destroy(); lens.destroy();
         app.destroy(true, { children: true });
       };
     })();

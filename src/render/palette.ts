@@ -8,7 +8,7 @@
  *   tissue   = eosin-stained organ
  */
 
-import type { FlowKind } from './anatomy';
+import type { FlowKind } from './flow';
 
 export const PALETTE = {
   paper: 0xffffff,

@@ -31,12 +31,11 @@ body {
 .app {
   height: 100vh;
   display: grid;
-  grid-template-columns: 320px minmax(0, 1fr);
-  grid-template-rows: 252px minmax(0, 1fr) auto;
+  grid-template-columns: 320px minmax(0, 1fr) 300px;
+  grid-template-rows: minmax(0, 1fr) auto;
   grid-template-areas:
-    'rail graphs'
-    'rail stage'
-    'rail panel';
+    'rail stage graphs'
+    'rail panel graphs';
 }
 .rail {
   grid-area: rail;
@@ -67,18 +66,19 @@ body {
 }
 .scene-host { position: absolute; inset: 0; }
 
-/* ── live graphs column (left of the visual) ────────────────────────────── */
+/* ── live graphs column (right of the visual) ───────────────────────────── */
 .graphs-col {
   grid-area: graphs;
   min-width: 0;
-  border-bottom: 1px solid var(--line);
+  overflow-y: auto;
+  border-left: 1px solid var(--line);
   background: var(--paper-2);
 }
 .graphs {
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
   gap: 16px;
-  padding: 8px 18px;
+  padding: 18px;
   height: 100%;
 }
 .graph-card {
@@ -220,6 +220,30 @@ body {
 .legend-item { display: inline-flex; align-items: center; gap: 6px; }
 .legend-dot { width: 9px; height: 9px; border-radius: 50%; }
 
+/* ── nephron magnifier toggle ───────────────────────────────────────────── */
+/* Top-right of the stage: the legend already owns the top-left corner. */
+.zoom-tab {
+  position: absolute; top: 16px; right: 18px; z-index: 3;
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 8px 14px;
+  border: 1px solid var(--line); border-radius: 999px;
+  background: rgba(255,255,255,0.92); backdrop-filter: blur(3px);
+  color: var(--ink); cursor: pointer;
+  font-family: var(--font-mono); font-size: 11px; font-weight: 600;
+  letter-spacing: 0.04em; text-transform: uppercase;
+  box-shadow: 0 4px 14px rgba(42,34,51,0.10);
+  transition: background 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+}
+.zoom-tab::before {
+  content: ''; width: 9px; height: 9px; border-radius: 50%;
+  background: var(--filtrate);
+}
+.zoom-tab:hover { border-color: #d8cfc0; box-shadow: 0 6px 18px rgba(42,34,51,0.16); }
+.zoom-tab:focus-visible { outline: 2px solid var(--filtrate); outline-offset: 2px; }
+.zoom-tab.is-open {
+  background: var(--ink); color: #fff; border-color: var(--ink);
+}
+
 /* ── collection panel (drives the beaker in the scene) ──────────────────── */
 /* Lives in the rail, not over the stage: the beaker stands in the scene's left
    column, and any stage overlay anchored left lands on top of it once the world
@@ -276,7 +300,8 @@ body {
 /* ── readouts (instrument panel) ────────────────────────────────────────── */
 .readouts { min-width: 0; }
 .stat-grid {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(95px, 1fr)); gap: 9px;
+  /* seven readouts, one row — the strip sits under the stage, so it must not wrap */
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 9px;
 }
 .stat {
   min-width: 0;
@@ -288,12 +313,16 @@ body {
   font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em;
   color: var(--ink-2); line-height: 1.25;
 }
-.stat-figure { display: flex; align-items: baseline; gap: 4px; margin: 3px 0 2px; }
+/* the strip is narrow now — let the unit drop under its value instead of spilling */
+.stat-figure { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px; margin: 3px 0 2px; }
 .stat-value {
   font-family: var(--font-mono); font-weight: 600; font-size: 21px;
   font-variant-numeric: tabular-nums; line-height: 1; color: var(--ink);
 }
-.stat-unit { font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-2); }
+.stat-unit {
+  font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
 .stat-note { font-size: 10.5px; color: var(--ink-2); line-height: 1.3; }
 
 .spark { display: flex; flex-direction: column; }
@@ -315,6 +344,16 @@ body {
     grid-template-rows: 54px 236px 52vh auto;
     grid-template-areas: 'mobile-controls' 'graphs' 'stage' 'panel';
     height: auto; min-height: 100vh;
+  }
+  /* narrow screens stack the whole app, so the traces go back to a row strip */
+  .graphs-col {
+    overflow-y: visible;
+    border-left: none;
+    border-bottom: 1px solid var(--line);
+  }
+  .graphs {
+    flex-direction: row;
+    padding: 8px 18px;
   }
   .rail {
     position: fixed;
@@ -419,6 +458,8 @@ body {
   .graph-card {
     padding: 10px 10px 8px;
   }
+  /* odd card out — let the third trace run the full width instead of half-empty */
+  .graph-card:last-child { grid-column: 1 / -1; }
   .graph-head {
     align-items: flex-start;
     flex-direction: column;

@@ -53,6 +53,16 @@ export const R_EFFERENT_REST = resistance((60 - 8) / 1100); //  = 0.04727
 /** Arteriolar radius travel for a full tone-slider sweep (dilated↔constricted). */
 export const ARTERIOLE_RADIUS_RANGE = 0.32; // r_rel ∈ [1−0.32, 1+0.32] → R spans ~5× via r⁴
 
+// ── Nephron population ───────────────────────────────────────────────────────
+/**
+ * Nephrons across both kidneys at 100% health — ~1 million each. [GH ch.26]
+ *
+ * The model is whole-kidney everywhere else; this constant exists so the nephron
+ * view can divide down to single-nephron scale. At rest that is
+ * 125 mL/min ÷ 2e6 ≈ 62 nL/min per nephron.
+ */
+export const NEPHRON_COUNT = 2_000_000;
+
 // ── Blood composition ────────────────────────────────────────────────────────
 export const HEMATOCRIT = fraction(0.45); // → plasma fraction 0.55 [GH ch.33]
 

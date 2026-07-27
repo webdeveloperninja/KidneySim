@@ -16,24 +16,13 @@
  * The split fractions are read live from sim State — none are constants.
  */
 
-import { pathFromAnchors, type Path, type Pt } from './paths';
+import { pathFromAnchors, type Pt } from './paths';
+import type { FlowGraph, Route, Segment } from './flow';
 import type { State } from '../sim/model';
 
 export const SCENE = { width: 1040, height: 840 };
 
-export type FlowKind = 'arterial' | 'filtrate' | 'venous' | 'urine';
-
-export interface Segment {
-  id: string;
-  path: Path;
-  kind: FlowKind;
-  /** relative vessel calibre; velocity ∝ flow / width */
-  width: number;
-  /** live flow through this segment (mL/min) — drives particle velocity */
-  flow: (s: State) => number;
-  /** resting flow, the reference that normalises velocity to ~1 at rest */
-  refFlow: number;
-}
+export type { FlowKind, Route, Segment } from './flow';
 
 // ── anchor geometry (design space) ───────────────────────────────────────────
 const A = {
@@ -151,7 +140,6 @@ export const OUTLINES = {
 };
 
 // ── routing: where a particle goes at the end of each segment ─────────────────
-export type Route = string | 'REMOVE';
 
 // reabsorption is spread over these three tubule segments so particles peel back
 // to the blood gradually rather than all at one node.
@@ -204,3 +192,11 @@ const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 
 /** Where recycled particles (removed at the bladder) re-enter. */
 export const SPAWN_SEGMENT = 'aorta';
+
+/** The whole-body circulation, packaged for ParticleField. */
+export const BODY_GRAPH: FlowGraph = {
+  segments: SEGMENTS,
+  list: SEGMENT_LIST,
+  route,
+  spawn: SPAWN_SEGMENT,
+};

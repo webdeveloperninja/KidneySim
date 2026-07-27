@@ -68,6 +68,7 @@ export interface State {
   egfr: number; // mL/min/1.73m²
   // pass-throughs the renderer wants
   heartRate: number; // bpm
+  nephronFraction: number; // 0.1..1 — the nephron view divides GFR by the surviving count
   autoregWeight: number; // 0..1, how much the plateau is engaging (for the toggle viz)
 }
 
@@ -169,6 +170,7 @@ export function computeTargets(input: Inputs): State {
     creatinine,
     egfr,
     heartRate,
+    nephronFraction,
     autoregWeight: w,
   };
 }
@@ -197,6 +199,7 @@ export function step(state: State, dt: number, input: Inputs): State {
     creatinine: relax(state.creatinine, target.creatinine, dt, T.creatinine),
     egfr: gfr * (C.EGFR_PER_GFR as number),
     heartRate: target.heartRate, // pass-through; the beat follows immediately
+    nephronFraction: target.nephronFraction, // pass-through; it IS the slider
     autoregWeight: relax(state.autoregWeight, target.autoregWeight, dt, T.map),
   };
 }
