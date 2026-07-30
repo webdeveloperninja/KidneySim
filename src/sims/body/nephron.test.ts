@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { computeTargets, DEFAULT_INPUTS, type Inputs } from '../sim/model';
-import * as C from '../sim/constants';
+import { computeTargets, DEFAULT_INPUTS, REST_STATE, type Inputs, type State } from './model';
+import * as C from './constants';
 import { NEPHRON_GRAPH, remainingAt, singleNephronGFR, workingNephrons } from './nephron';
 
-const withInput = (p: Partial<Inputs>) => computeTargets({ ...DEFAULT_INPUTS, ...p });
-const rest = computeTargets(DEFAULT_INPUTS);
+/**
+ * computeTargets() returns only the algebraic half of State — the haemodynamic
+ * and renal quantities. The gases are integrated stores and have no target to
+ * compute, so they come from rest here. Everything the lens reads is in the
+ * algebraic half, which is why this substitution is safe.
+ */
+const withInput = (p: Partial<Inputs>): State =>
+  ({ ...REST_STATE, ...computeTargets({ ...DEFAULT_INPUTS, ...p }) });
+const rest = withInput({});
 
 /**
  * The lens shows no new physiology — it re-expresses State at single-nephron

@@ -6,10 +6,17 @@ import { useEffect, useRef } from 'react';
  * time with the pulse — change has a shape, entrained to the metronome.
  */
 export function Sparkline({
-  samplesRef, color = '#cf9a1e', max = 200, baseline,
+  samplesRef, color = '#cf9a1e', min = 0, max = 200, baseline,
 }: {
   samplesRef: React.MutableRefObject<number[]>;
   color?: string;
+  /**
+   * Bottom of the y axis. Defaults to zero, which is right for a flow or a
+   * count — but wrong for a quantity that lives in a narrow band well away from
+   * it. pH on a 0-based axis is a flat line at the top of the card; on a
+   * 7.0–7.7 axis it is a trace with a shape.
+   */
+  min?: number;
   max?: number;
   baseline?: number;
 }) {
@@ -31,7 +38,9 @@ export function Sparkline({
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
 
-      const y = (v: number) => h - 6 - (Math.min(Math.max(v, 0), max) / max) * (h - 12);
+      const span = max - min || 1;
+      const y = (v: number) =>
+        h - 6 - ((Math.min(Math.max(v, min), max) - min) / span) * (h - 12);
 
       if (baseline != null) {
         ctx.strokeStyle = 'rgba(42,34,51,0.16)';
@@ -56,7 +65,8 @@ export function Sparkline({
         ctx.beginPath();
         for (let i = 0; i < n; i++) {
           const px = i * step, py = y(s[i]);
-          i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
         }
         ctx.strokeStyle = color;
         ctx.lineWidth = 2;
@@ -72,7 +82,7 @@ export function Sparkline({
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [samplesRef, color, max, baseline]);
+  }, [samplesRef, color, min, max, baseline]);
 
   return <canvas ref={canvasRef} className="sparkline-canvas" />;
 }

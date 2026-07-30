@@ -7,9 +7,12 @@
   --line: #ece6db;
   --arterial: #d1344b;
   --venous: #6a5aa6;
+  --cyanotic: #2f2455;
   --filtrate: #b9860f;
   --urine: #c8841e;
+  --air: #6f9db1;
   --tissue: #e7b9c6;
+  --alarm: #c0392b;
 
   --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
   --font-body: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
@@ -111,6 +114,86 @@ body {
 .graph-foot { font-size: 10px; color: var(--ink-2); font-family: var(--font-mono); margin-top: 2px; }
 .graph-card .sparkline-canvas { width: 100%; flex: 1; min-height: 52px; margin: 4px 0 2px; }
 
+/* ── simulation switcher ────────────────────────────────────────────────── */
+.sim-picker {
+  display: flex; flex-direction: column; gap: 7px;
+  padding-bottom: 16px; margin-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.sim-picker-label {
+  font-family: var(--font-mono);
+  font-size: 9.5px; letter-spacing: 0.22em; text-transform: uppercase;
+  color: var(--ink-2);
+}
+.sim-picker-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.sim-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 11px;
+  border: 1px solid var(--line); border-radius: 999px;
+  background: #fff; color: var(--ink-2); cursor: pointer;
+  font-family: var(--font-mono); font-size: 11px; font-weight: 600;
+  letter-spacing: 0.02em;
+  transition: color 120ms ease, border-color 120ms ease, background 120ms ease;
+}
+.sim-chip-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--accent); opacity: 0.45;
+  transition: opacity 120ms ease;
+}
+.sim-chip:hover { border-color: #d8cfc0; color: var(--ink); }
+.sim-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sim-chip.is-active {
+  color: var(--ink); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, #fff);
+}
+.sim-chip.is-active .sim-chip-dot { opacity: 1; }
+
+/* ── layer toggles ──────────────────────────────────────────────────────── */
+/* Same shape as the switcher above, because they behave the same way — but each
+   is independently on/off, so an OFF chip is hollow and struck through rather
+   than merely unselected. */
+.layer-chips {
+  display: flex; flex-direction: column; gap: 7px;
+  padding-bottom: 18px; margin-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.layer-chips-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.layer-chips-label {
+  font-family: var(--font-mono);
+  font-size: 9.5px; letter-spacing: 0.22em; text-transform: uppercase;
+  color: var(--ink-2);
+}
+.layer-chips-all {
+  border: 0; background: none; padding: 0; cursor: pointer;
+  font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.06em;
+  color: var(--arterial); text-decoration: underline; text-underline-offset: 2px;
+}
+.layer-chips-all:focus-visible { outline: 2px solid var(--arterial); outline-offset: 2px; }
+.layer-chips-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.layer-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--line); border-radius: 999px;
+  background: #fff; color: var(--ink-2); cursor: pointer;
+  font-family: var(--font-mono); font-size: 10.5px; font-weight: 600;
+  transition: color 120ms ease, border-color 120ms ease, background 120ms ease, opacity 120ms ease;
+}
+.layer-chip-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  border: 1.5px solid var(--accent); background: transparent;
+  transition: background 120ms ease;
+}
+.layer-chip.is-on {
+  color: var(--ink); border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, #fff);
+}
+.layer-chip.is-on .layer-chip-dot { background: var(--accent); }
+.layer-chip:not(.is-on) { opacity: 0.6; text-decoration: line-through; }
+.layer-chip:hover { opacity: 1; border-color: #d8cfc0; color: var(--ink); }
+.layer-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.layer-chips-note {
+  margin: 1px 0 0; font-size: 10.5px; line-height: 1.4; color: var(--ink-2);
+}
+
 /* ── rail header (slide label) ──────────────────────────────────────────── */
 .rail-head { margin-bottom: 26px; }
 .rail-kicker {
@@ -131,7 +214,31 @@ body {
 .rail-sub { margin: 0; font-size: 13px; color: var(--ink-2); line-height: 1.45; max-width: 30ch; }
 
 /* ── controls ───────────────────────────────────────────────────────────── */
+/* Twelve sliders is a lot of rail. Grouping them by organ is what keeps it
+   navigable — and the grouping is itself information: it shows which controls
+   belong to one organ and which belong to the whole body. */
+.ctl-group { margin-top: 24px; }
+.ctl-group:first-of-type { margin-top: 18px; }
+.ctl-group-title {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 10.5px; font-weight: 700;
+  letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--hue);
+}
+.ctl-group-title::before {
+  content: ''; display: inline-block;
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--hue); margin-right: 7px;
+  vertical-align: 1px;
+}
+.ctl-group-blurb {
+  margin: 5px 0 0; font-size: 11.5px; line-height: 1.45; color: var(--ink-2);
+}
 .ctl { padding: 15px 0; border-top: 1px solid var(--line); }
+.ctl-group .ctl:first-of-type { margin-top: 11px; }
+.ctl.is-disabled { opacity: 0.45; }
+.ctl.is-disabled .slider { cursor: default; }
 .ctl-row {
   display: flex; justify-content: space-between; align-items: baseline;
   gap: 12px; cursor: pointer;
@@ -212,7 +319,10 @@ body {
 /* ── legend over the stage ──────────────────────────────────────────────── */
 .legend {
   position: absolute; top: 16px; left: 18px; z-index: 2;
-  display: flex; flex-wrap: wrap; gap: 14px;
+  /* Five entries now that blood colour is a measurement rather than a label —
+     cap the width so it wraps under itself instead of under the stage buttons. */
+  max-width: min(46%, 380px);
+  display: flex; flex-wrap: wrap; gap: 6px 14px;
   font-family: var(--font-mono); font-size: 11px; color: var(--ink-2);
   background: rgba(255,255,255,0.7); backdrop-filter: blur(3px);
   padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px;
@@ -220,10 +330,14 @@ body {
 .legend-item { display: inline-flex; align-items: center; gap: 6px; }
 .legend-dot { width: 9px; height: 9px; border-radius: 50%; }
 
-/* ── nephron magnifier toggle ───────────────────────────────────────────── */
+/* ── stage actions (breath hold, nephron magnifier) ─────────────────────── */
 /* Top-right of the stage: the legend already owns the top-left corner. */
-.zoom-tab {
+.stage-actions {
   position: absolute; top: 16px; right: 18px; z-index: 3;
+  display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px;
+  max-width: min(60%, 420px);
+}
+.zoom-tab {
   display: inline-flex; align-items: center; gap: 7px;
   padding: 8px 14px;
   border: 1px solid var(--line); border-radius: 999px;
@@ -242,6 +356,44 @@ body {
 .zoom-tab:focus-visible { outline: 2px solid var(--filtrate); outline-offset: 2px; }
 .zoom-tab.is-open {
   background: var(--ink); color: #fff; border-color: var(--ink);
+}
+
+/* ── breath-hold HUD (over the stage, bottom right) ─────────────────────── */
+.hold-hud {
+  position: absolute; right: 18px; bottom: 16px; z-index: 3;
+  width: min(260px, 42%);
+  padding: 12px 15px 13px;
+  border: 2px solid var(--tint); border-radius: 12px;
+  background: rgba(255,255,255,0.97);
+  backdrop-filter: blur(3px);
+  box-shadow: 0 6px 22px rgba(42,34,51,0.14);
+}
+.hold-hud-time {
+  font-family: var(--font-mono); font-weight: 900; font-size: 34px;
+  line-height: 1; letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--tint);
+}
+.hold-hud-stats {
+  display: flex; flex-wrap: wrap; gap: 3px 12px; margin-top: 7px;
+  font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-2);
+}
+.hold-hud-stats b {
+  font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums;
+}
+.hold-hud-bar {
+  height: 8px; margin: 10px 0 6px;
+  background: var(--line); border-radius: 999px; overflow: hidden;
+}
+.hold-hud-bar span {
+  display: block; height: 100%; border-radius: 999px;
+  background: var(--filtrate);
+  transition: width 0.12s linear;
+}
+.hold-hud-bar span[data-breaking] { background: var(--arterial); }
+.hold-hud-note {
+  font-family: var(--font-mono); font-size: 9.5px; line-height: 1.35;
+  letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-2);
 }
 
 /* ── collection panel (drives the beaker in the scene) ──────────────────── */
@@ -297,18 +449,65 @@ body {
   font-size: 9.5px; line-height: 1.35; color: var(--ink-2);
 }
 
+/* ── breath hold (respiratory rail action) ──────────────────────────────── */
+.hold {
+  background: #fff;
+  border: 1px solid var(--line); border-radius: 10px;
+  border-top: 2px solid var(--air);
+  padding: 11px 13px 10px;
+  margin-bottom: 10px;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.hold.is-holding {
+  border-color: var(--arterial);
+  border-top-color: var(--arterial);
+  background: #fffafa;
+}
+.hold-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.hold-title {
+  font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--ink-2);
+}
+.hold-clock {
+  font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.04em;
+  text-transform: uppercase; color: var(--ink-2);
+}
+.hold.is-holding .hold-clock { color: var(--arterial); font-weight: 700; }
+.btn-hold {
+  width: 100%; margin-top: 9px;
+  background: var(--air); border-color: var(--air); color: #fff;
+  font-size: 11.5px; padding: 9px 6px;
+}
+.btn-hold:hover:not(:disabled) { filter: brightness(1.08); border-color: var(--air); }
+.btn-hold[aria-pressed='true'] {
+  background: var(--arterial); border-color: var(--arterial); color: #fff;
+}
+.hold-note {
+  margin: 9px 0 0; font-family: var(--font-mono);
+  font-size: 9.5px; line-height: 1.4; color: var(--ink-2);
+}
+
 /* ── readouts (instrument panel) ────────────────────────────────────────── */
 .readouts { min-width: 0; }
 .stat-grid {
-  /* seven readouts, one row — the strip sits under the stage, so it must not wrap */
-  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 9px;
+  /* one row — the strip sits under the stage, so it must not wrap */
+  display: grid;
+  grid-template-columns: repeat(var(--stat-count, 7), minmax(0, 1fr));
+  gap: 9px;
 }
 .stat {
   min-width: 0;
   padding: 6px 11px 7px; border-radius: 8px;
   background: #fff; border: 1px solid var(--line);
   border-top: 2px solid var(--hue);
+  transition: border-color 160ms ease, background 160ms ease;
 }
+/* a value that has gone clinically wrong should be visible without reading it */
+.stat.is-alarm {
+  border-color: var(--alarm); border-top-color: var(--alarm);
+  background: #fff7f6;
+}
+.stat.is-alarm .stat-value { color: var(--alarm); }
+.graph-card.is-alarm { border-color: var(--alarm); border-top-color: var(--alarm); }
 .stat-label {
   font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em;
   color: var(--ink-2); line-height: 1.25;

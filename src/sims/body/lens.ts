@@ -22,10 +22,10 @@ import {
   GLOM, CAPSULE_R, MEDULLA_Y, NEPHRON, NEPHRON_GRAPH, NEPHRON_SEGMENT_LIST,
   remainingAt, singleNephronGFR, workingNephrons,
 } from './nephron';
-import { ParticleField } from './particles';
+import { ParticleField } from '../../engine/particles';
 import { LUMEN, PALETTE } from './palette';
-import * as C from '../sim/constants';
-import { REST_STATE, type State } from '../sim/model';
+import * as C from './constants';
+import { REST_STATE, type State } from './model';
 
 /**
  * Panel rectangle in SCENE space. Sits left of the kidney and clear of it, and
@@ -102,7 +102,7 @@ export class NephronLens {
 
   private panel = new Container();
   private inner = new Container();
-  private field: ParticleField;
+  private field: ParticleField<State>;
 
   private bars = new Graphics();
   private starlingValues: Text[] = [];
@@ -167,7 +167,7 @@ export class NephronLens {
     const capsule = new Graphics();
     drawGlomerulus(capsule);
 
-    this.field = new ParticleField(renderer, LENS_PARTICLES, NEPHRON_GRAPH, GRAIN_SCALE);
+    this.field = new ParticleField(renderer, LENS_PARTICLES, NEPHRON_GRAPH, REST_STATE, GRAIN_SCALE);
 
     const overlay = new Graphics(); // capsule outline + duct outlet, over the grains
     drawGlomerulusOver(overlay);
@@ -334,7 +334,7 @@ function drawTubules(g: Graphics) {
   for (const seg of NEPHRON_SEGMENT_LIST) {
     const w = 6 * seg.width + 5;
     strokePath(g, seg, w + 3, PALETTE.tissueEdge, 0.3); // casing
-    strokePath(g, seg, w, LUMEN[seg.kind], 1); // lumen
+    strokePath(g, seg, w, NEPHRON_GRAPH.styles[seg.kind].lumen, 1); // lumen
   }
 }
 

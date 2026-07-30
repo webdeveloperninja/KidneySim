@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BEAKER_CAPACITY_ML, realTimeLabel, type Collector } from '../render/reservoir';
+import { BEAKER_CAPACITY_ML, realTimeLabel, type Collector } from './reservoir';
 
 /**
  * Start/stop for the specimen beaker.

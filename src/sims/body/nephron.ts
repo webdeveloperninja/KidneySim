@@ -35,10 +35,11 @@
  * macula densa) is a different and much larger job.
  */
 
-import { pathFromAnchors, type Pt } from './paths';
-import type { FlowGraph, Route, Segment } from './flow';
-import * as C from '../sim/constants';
-import type { State } from '../sim/model';
+import { pathFromAnchors, type Pt } from '../../engine/paths';
+import type { FlowGraph, Route, Segment } from '../../engine/flow';
+import { BODY_STYLES } from './palette';
+import * as C from './constants';
+import type { State } from './model';
 
 /** Local design space for the lens contents. */
 export const NEPHRON = { width: 520, height: 720 };
@@ -168,7 +169,7 @@ function peel(s: State, from: Station, to: Station): number {
 const TUBULE_SPEED = 0.34;
 
 // ── segment table ────────────────────────────────────────────────────────────
-export const NEPHRON_SEGMENTS: Record<string, Segment> = {
+export const NEPHRON_SEGMENTS: Record<string, Segment<State>> = {
   afferent: {
     id: 'afferent', path: P(A.afferent), kind: 'arterial', width: 1.5,
     refFlow: 1100, flow: (s) => s.renalBloodFlow,
@@ -246,11 +247,12 @@ function nephronRoute(segId: string, s: State, rnd: () => number): Route {
   }
 }
 
-export const NEPHRON_GRAPH: FlowGraph = {
+export const NEPHRON_GRAPH: FlowGraph<State> = {
   segments: NEPHRON_SEGMENTS,
   list: NEPHRON_SEGMENT_LIST,
   route: nephronRoute,
   spawn: 'afferent',
+  styles: BODY_STYLES,
 };
 
 // ── derived readouts (pure views of State — no new physiology) ───────────────

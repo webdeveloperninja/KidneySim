@@ -1,56 +1,50 @@
-import { useEffect, useState } from 'react';
-import { REST_STATE, type State } from '../sim/model';
-import { Sparkline } from './Sparkline';
+import { GraphCard } from '../../ui/GraphCard';
+import { useSampled } from '../../ui/useSampled';
+import { REST_STATE, type State } from './model';
 
 /**
- * The live traces, stacked. GFR (filtration) and creatinine (a waste marker
- * the kidney clears) move opposite each other — as GFR falls, creatinine climbs —
- * so stacking them makes the kidney's health legible at a glance. Filtration
- * fraction sits with them as the ratio behind the GFR trace: how much of the
- * plasma arriving at the glomerulus actually gets filtered.
+ * Three traces, one per organ, chosen so that a single trace tells you which
+ * organ is in trouble — and so that a coupling shows up as two of them moving
+ * together.
+ *
+ * SaO₂ is the lung's answer, flat until it suddenly isn't. GFR is the kidney's.
+ * pH sits between them because it belongs to neither: CO₂ is an acid the lung
+ * controls, bicarbonate is a base the kidney controls, and the trace is the
+ * running score. Drop the nephron slider and you will see GFR fall and pH follow
+ * it down with the lungs untouched — that is the merge, on a chart.
  */
 export function LiveGraphs({
-  stateRef, gfrSamplesRef, creatinineSamplesRef, ffSamplesRef,
+  stateRef, sao2SamplesRef, phSamplesRef, gfrSamplesRef,
 }: {
   stateRef: React.MutableRefObject<State>;
+  sao2SamplesRef: React.MutableRefObject<number[]>;
+  phSamplesRef: React.MutableRefObject<number[]>;
   gfrSamplesRef: React.MutableRefObject<number[]>;
-  creatinineSamplesRef: React.MutableRefObject<number[]>;
-  ffSamplesRef: React.MutableRefObject<number[]>;
 }) {
-  const [snap, setSnap] = useState<State>(REST_STATE);
-  useEffect(() => {
-    const id = setInterval(() => setSnap(stateRef.current), 140);
-    return () => clearInterval(id);
-  }, [stateRef]);
+  const snap = useSampled(stateRef, REST_STATE);
 
   return (
     <section className="graphs" aria-label="Live graphs">
-      <div className="graph-card" style={{ ['--hue' as string]: 'var(--filtrate)' }}>
-        <div className="graph-head">
-          <span className="graph-title">GFR</span>
-          <span className="graph-val">{Math.round(snap.gfr)}<i>mL/min</i></span>
-        </div>
-        <Sparkline samplesRef={gfrSamplesRef} color="#b9860f" baseline={125} max={200} />
-        <div className="graph-foot">healthy ≈ 125 · one point per heartbeat</div>
-      </div>
-
-      <div className="graph-card" style={{ ['--hue' as string]: 'var(--venous)' }}>
-        <div className="graph-head">
-          <span className="graph-title">Creatinine</span>
-          <span className="graph-val">{snap.creatinine.toFixed(2)}<i>mg/dL</i></span>
-        </div>
-        <Sparkline samplesRef={creatinineSamplesRef} color="#6a5aa6" baseline={0.9} max={5} />
-        <div className="graph-foot">healthy ≈ 0.9 · rises as GFR falls</div>
-      </div>
-
-      <div className="graph-card" style={{ ['--hue' as string]: 'var(--arterial)' }}>
-        <div className="graph-head">
-          <span className="graph-title">Filtration fraction</span>
-          <span className="graph-val">{Math.round(snap.filtrationFraction * 100)}<i>%</i></span>
-        </div>
-        <Sparkline samplesRef={ffSamplesRef} color="#d1344b" baseline={20} max={60} />
-        <div className="graph-foot">healthy ≈ 20% · share of plasma filtered</div>
-      </div>
+      <GraphCard
+        title="SaO₂" unit="%" hue="var(--arterial)" line="#d1344b"
+        value={(snap.sao2 * 100).toFixed(0)}
+        samplesRef={sao2SamplesRef} baseline={97} min={50} max={100}
+        alarm={snap.sao2 < 0.9}
+        foot="healthy ≈ 97% · flat until it isn't"
+      />
+      <GraphCard
+        title="pH" unit="" hue="var(--venous)" line="#6a5aa6"
+        value={snap.ph.toFixed(2)}
+        samplesRef={phSamplesRef} baseline={7.4} min={7} max={7.7}
+        alarm={snap.ph < 7.35 || snap.ph > 7.45}
+        foot="7.35–7.45 · CO₂ from the lung, HCO₃⁻ from the kidney"
+      />
+      <GraphCard
+        title="GFR" unit="mL/min" hue="var(--filtrate)" line="#b9860f"
+        value={Math.round(snap.gfr).toString()}
+        samplesRef={gfrSamplesRef} baseline={125} max={200}
+        foot="healthy ≈ 125 · plasma filtered per minute"
+      />
     </section>
   );
 }

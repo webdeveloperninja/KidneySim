@@ -124,14 +124,39 @@ describe('step()', () => {
         for (const aff of [-1, 1])
           for (const eff of [-1, 1])
             for (const neph of [0.1, 1])
-              for (const hyd of [-1, 1]) {
-                const s = computeTargets({
-                  heartRate: hr, targetMAP: map, afferentTone: aff, efferentTone: eff,
-                  nephronFraction: neph, hydration: hyd, autoregulation: true,
-                });
-                for (const v of Object.values(s)) {
-                  if (typeof v === 'number') expect(Number.isFinite(v)).toBe(true);
+              for (const hyd of [-1, 1])
+                for (const met of [1, 4]) {
+                  const s = computeTargets({
+                    ...DEFAULT_INPUTS,
+                    heartRate: hr, targetMAP: map, afferentTone: aff, efferentTone: eff,
+                    nephronFraction: neph, hydration: hyd, metabolicRate: met,
+                  });
+                  for (const v of Object.values(s)) {
+                    if (typeof v === 'number') expect(Number.isFinite(v)).toBe(true);
+                  }
                 }
-              }
+  });
+
+  it('never produces NaN when the whole body is driven to its corners', () => {
+    for (const hr of [40, 180])
+      for (const rr of [4, 40])
+        for (const tv of [200, 900])
+          for (const fio2 of [0.1, 1])
+            for (const neph of [0.1, 1])
+              for (const met of [1, 4])
+                for (const holding of [false, true]) {
+                  let st = REST_STATE;
+                  const inputs: Inputs = {
+                    ...DEFAULT_INPUTS,
+                    heartRate: hr, respiratoryRate: rr, tidalVolume: tv, fio2,
+                    nephronFraction: neph, metabolicRate: met, holding,
+                  };
+                  for (let i = 0; i < 400; i++) st = step(st, 0.016, inputs);
+                  for (const [k, v] of Object.entries(st)) {
+                    if (typeof v === 'number') {
+                      expect(Number.isFinite(v), `${k} went non-finite`).toBe(true);
+                    }
+                  }
+                }
   });
 });

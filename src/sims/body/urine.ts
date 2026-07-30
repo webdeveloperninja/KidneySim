@@ -20,10 +20,10 @@
 
 import { Container, Graphics, Text, TextStyle } from 'pixi.js';
 import { SEGMENTS, OUTLINES } from './anatomy';
-import { Path, type Pt } from './paths';
+import { Path, type Pt } from '../../engine/paths';
 import { PALETTE, mix, urineTint } from './palette';
 import { CAPACITY_ML, Reservoir, START_ML } from './reservoir';
-import type { State } from '../sim/model';
+import type { State } from './model';
 
 /**
  * The concentration ramp is honest but dark at its top end (deep amber reads

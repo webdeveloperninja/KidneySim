@@ -1,58 +1,34 @@
-import { useEffect, useState } from 'react';
-import type { State } from '../sim/model';
-import { REST_STATE } from '../sim/model';
+import { StatGrid, type Stat } from '../../ui/StatGrid';
+import { useSampled } from '../../ui/useSampled';
+import { REST_STATE, type State } from './model';
 
-interface Stat {
-  label: string;
-  hue: string;
-  value: (s: State) => string;
-  unit: string;
-  note: string;
-}
-
-const STATS: Stat[] = [
-  { label: 'Cardiac output', hue: 'var(--arterial)', unit: 'L/min', note: 'blood the heart pumps',
+/**
+ * Eight numbers, in the order the blood meets them: the heart's output, the
+ * lung's two gases and the saturation they produce, the pH the whole body
+ * argues over, then the kidney's filtration and what it passes.
+ *
+ * The full state carries far more than this. These are the ones where a change
+ * anywhere else in the body shows up.
+ */
+const STATS: Stat<State>[] = [
+  { label: 'Cardiac output', hue: 'var(--arterial)', unit: 'L/min', note: 'feeds lungs and kidney',
     value: (s) => s.cardiacOutput.toFixed(2) },
   { label: 'Mean art. pressure', hue: 'var(--arterial)', unit: 'mmHg', note: 'the driving pressure',
     value: (s) => Math.round(s.map).toString() },
-  { label: 'Renal blood flow', hue: 'var(--arterial)', unit: 'mL/min', note: 'reaching the kidney',
-    value: (s) => Math.round(s.renalBloodFlow).toString() },
+  { label: 'SaO₂', hue: 'var(--arterial)', unit: '%', note: 'haemoglobin saturation',
+    value: (s) => (s.sao2 * 100).toFixed(0), alarm: (s) => s.sao2 < 0.9 },
+  { label: 'PaCO₂', hue: 'var(--air)', unit: 'mmHg', note: 'set by ventilation alone',
+    value: (s) => Math.round(s.paco2).toString(), alarm: (s) => s.paco2 > 50 || s.paco2 < 30 },
+  { label: 'pH', hue: 'var(--venous)', unit: '', note: 'lungs vs. kidney',
+    value: (s) => s.ph.toFixed(2), alarm: (s) => s.ph < 7.35 || s.ph > 7.45 },
+  { label: 'Bicarbonate', hue: 'var(--venous)', unit: 'mEq/L', note: 'the kidney\'s side',
+    value: (s) => s.hco3.toFixed(1), alarm: (s) => s.hco3 < 20 || s.hco3 > 30 },
   { label: 'GFR', hue: 'var(--filtrate)', unit: 'mL/min', note: 'plasma filtered per minute',
     value: (s) => Math.round(s.gfr).toString() },
-  { label: 'Filtration fraction', hue: 'var(--filtrate)', unit: '%', note: 'share of plasma filtered',
-    value: (s) => (s.filtrationFraction * 100).toFixed(0) },
   { label: 'Urine output', hue: 'var(--urine)', unit: 'mL/min', note: 'what leaves the body',
     value: (s) => s.urineFlow.toFixed(1) },
-  { label: 'eGFR', hue: 'var(--venous)', unit: 'mL/min/1.73', note: 'clinical kidney score',
-    value: (s) => Math.round(s.egfr).toString() },
 ];
 
-export function Readouts({
-  stateRef,
-}: {
-  stateRef: React.MutableRefObject<State>;
-}) {
-  // Sample the mutable sim state at ~7 Hz — smooth, never jittery.
-  const [snap, setSnap] = useState<State>(REST_STATE);
-  useEffect(() => {
-    const id = setInterval(() => setSnap(stateRef.current), 140);
-    return () => clearInterval(id);
-  }, [stateRef]);
-
-  return (
-    <section className="readouts" aria-label="Readouts" aria-live="off">
-      <div className="stat-grid">
-        {STATS.map((st) => (
-          <div className="stat" key={st.label} style={{ ['--hue' as string]: st.hue }}>
-            <div className="stat-label">{st.label}</div>
-            <div className="stat-figure">
-              <span className="stat-value">{st.value(snap)}</span>
-              <span className="stat-unit">{st.unit}</span>
-            </div>
-            <div className="stat-note">{st.note}</div>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
+export function Readouts({ stateRef }: { stateRef: React.MutableRefObject<State> }) {
+  return <StatGrid stats={STATS} snap={useSampled(stateRef, REST_STATE)} />;
 }

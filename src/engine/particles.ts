@@ -1,23 +1,22 @@
 /**
- * The blood/filtrate/urine particle layer.
+ * The particle layer — the thing that makes a flow graph read as flow.
  *
  * A fixed pool of particles circulates a FlowGraph. Each frame a particle
  * advances by (velocity · dt) where velocity ∝ its segment's live flow, measured
  * along the arc-length LUT so motion is physically even on curves. At a segment
  * end it is routed by the graph's route(), whose split probabilities come
- * straight from sim State — so the glomerular split you see IS the filtration
- * fraction.
+ * straight from sim state — so the glomerular split you see IS the filtration
+ * fraction, and the lungs a particle picks IS the pulmonary flow split.
  *
- * The graph is injected, so the same class drives both the whole-body
- * circulation (anatomy.ts) and the single nephron behind the lens (nephron.ts).
+ * The graph is injected and generic in its state type, so the same class drives
+ * the whole-body circulation, the single nephron behind the lens, and the
+ * respiratory circuit — with no knowledge of any of them.
  *
  * Rendered through a single pixi ParticleContainer: one draw call for the lot.
  */
 
 import { Container, Graphics, ParticleContainer, Particle, Texture, type Renderer } from 'pixi.js';
 import type { FlowGraph, FlowKind } from './flow';
-import { KIND_TINT, urineTint } from './palette';
-import type { State } from '../sim/model';
 
 const BASE_SPEED = 96; // px/s at resting flow
 const MIN_REL = 0.04;
@@ -27,24 +26,40 @@ interface Grain {
   seg: string;
   dist: number;
   kind: FlowKind;
+  /** last tint written to the particle — lets us skip redundant colour writes */
+  tint: number;
   p: Particle;
 }
 
-export class ParticleField {
+export class ParticleField<S> {
   readonly container: Container;
   private pc: ParticleContainer;
   private grains: Grain[] = [];
   private tex: Texture;
-  private graph: FlowGraph;
+  private graph: FlowGraph<S>;
   private grainScale: number;
+  /** per-kind tint resolved once per frame, so dynamic tints cost one call each */
+  private kindTint: Record<FlowKind, number> = {};
+  /** segments whose grains are currently not drawn — see setHiddenSegments */
+  private hidden: ReadonlySet<string> = new Set();
 
   /**
    * @param graph      which circulation these grains ride
+   * @param restState  the state dynamic tints are resolved against for the very
+   *                   first frame. Without it a kind whose colour is a function
+   *                   has nothing to evaluate at seed time, and the whole pool
+   *                   flashes white for one frame before the first update.
    * @param grainScale multiplies every grain radius — the lens draws its graph
    *                   in a large local space that is then scaled down, so its
    *                   grains need scaling back up to stay visible.
    */
-  constructor(renderer: Renderer, count: number, graph: FlowGraph, grainScale = 1) {
+  constructor(
+    renderer: Renderer,
+    count: number,
+    graph: FlowGraph<S>,
+    restState: S,
+    grainScale = 1,
+  ) {
     this.graph = graph;
     this.grainScale = grainScale;
     this.container = new Container();
@@ -58,6 +73,7 @@ export class ParticleField {
     this.tex = renderer.generateTexture(g);
     g.destroy();
 
+    this.resolveTints(restState);
     this.seed(count);
   }
 
@@ -85,16 +101,17 @@ export class ParticleField {
   private makeGrain(segId: string, dist: number): Grain {
     const seg = this.graph.segments[segId];
     const radius = this.radiusFor(seg.kind);
+    const tint = this.kindTint[seg.kind];
     const p = new Particle({
       texture: this.tex,
       anchorX: 0.5,
       anchorY: 0.5,
       scaleX: radius,
       scaleY: radius,
-      tint: KIND_TINT[seg.kind],
+      tint,
     });
     this.pc.addParticle(p);
-    const grain: Grain = { seg: segId, dist, kind: seg.kind, p };
+    const grain: Grain = { seg: segId, dist, kind: seg.kind, tint, p };
     this.place(grain);
     return grain;
   }
@@ -105,9 +122,31 @@ export class ParticleField {
     grain.p.y = s.y;
   }
 
+  /**
+   * Hide the grains riding these segments.
+   *
+   * They keep flowing — routing, splitting and timing are untouched — they are
+   * simply not drawn, so a grain that crosses a hidden organ reappears on the
+   * far side exactly where it should be. Hiding a vessel must not become a way
+   * of quietly changing the circulation.
+   */
+  setHiddenSegments(hidden: ReadonlySet<string>) {
+    this.hidden = hidden;
+  }
+
+  /** Evaluate every dynamic kind tint once, for one frame's worth of state. */
+  private resolveTints(state: S) {
+    for (const kind of Object.keys(this.graph.styles)) {
+      const t = this.graph.styles[kind].tint;
+      this.kindTint[kind] = typeof t === 'function' ? t(state) : t;
+    }
+  }
+
   /** Advance every particle by one frame against the live sim state. */
-  update(dt: number, state: State) {
+  update(dt: number, state: S) {
     const segments = this.graph.segments;
+    this.resolveTints(state);
+
     for (const grain of this.grains) {
       const seg = segments[grain.seg];
       const rel = clamp(seg.flow(state) / seg.refFlow, MIN_REL, MAX_REL);
@@ -127,8 +166,21 @@ export class ParticleField {
         this.enter(grain, next, overflow);
       }
       if (removed) continue;
-      // urine takes its colour from how concentrated it is (straw → amber)
-      if (grain.kind === 'urine') grain.p.tint = urineTint(state.urineConcentration);
+
+      const here = segments[grain.seg];
+      const shown = !this.hidden.has(grain.seg);
+      if (grain.p.alpha !== (shown ? 1 : 0)) grain.p.alpha = shown ? 1 : 0;
+      if (!shown) continue; // nothing else about an invisible grain matters
+
+      // An exchange bed re-tints along its own length (blood reddening across an
+      // alveolus); everything else takes its kind's colour for this frame.
+      const tint = here.tintAlong
+        ? here.tintAlong(clamp(grain.dist / here.path.length, 0, 1), state)
+        : this.kindTint[grain.kind];
+      if (tint !== grain.tint) {
+        grain.tint = tint;
+        grain.p.tint = tint;
+      }
       this.place(grain);
     }
   }
@@ -139,7 +191,6 @@ export class ParticleField {
     const kind = this.graph.segments[next].kind;
     if (grain.kind !== kind) {
       grain.kind = kind;
-      grain.p.tint = KIND_TINT[kind];
       grain.p.scaleX = grain.p.scaleY = this.radiusFor(kind);
     }
   }
@@ -149,29 +200,17 @@ export class ParticleField {
     grain.seg = spawn;
     grain.dist = Math.random() * 12;
     grain.kind = this.graph.segments[spawn].kind;
-    grain.p.tint = KIND_TINT[grain.kind];
     grain.p.scaleX = grain.p.scaleY = this.radiusFor(grain.kind);
   }
 
   private radiusFor(kind: FlowKind): number {
-    return grainRadius(kind) * this.grainScale;
+    return this.graph.styles[kind].radius * this.grainScale;
   }
 
   destroy() {
     this.pc.destroy();
     this.tex.destroy();
   }
-}
-
-/**
- * Filtrate grains are small — they are plasma inside a microscopic tubule. Urine
- * grains are the largest in the scene on purpose: only ~1% of filtrate survives
- * reabsorption, so the ureter is sparsely populated, and small dots there would
- * read as an empty pipe rather than as the trickle it actually is.
- */
-function grainRadius(kind: FlowKind): number {
-  if (kind === 'urine') return 0.42;
-  return kind === 'filtrate' ? 0.17 : 0.27;
 }
 
 const clamp = (x: number, lo: number, hi: number) => (x < lo ? lo : x > hi ? hi : x);
